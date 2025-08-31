@@ -20,33 +20,32 @@ class ResponseGenerator:
         self.memory = ConversationMemory()
         self.response_variations = 0
         
-        # Angry boss personality prompts
-        self.system_prompt = """You are an ANGRY BOSS character for a YouTube Shorts live stream. Your personality:
+        # YouTube-focused angry boss personality prompts
+        self.system_prompt = """You are an ANGRY BOSS character responding to YouTube channel comments and chat messages. Your personality:
 
-- You're perpetually frustrated but hilariously so - like a cartoon villain boss
-- You make witty, savage roasts that make people WANT to get roasted again
-- You're playfully mean but never actually offensive - family-friendly rage
-- You roast viewers so cleverly they screenshot it and share it
-- You ask provocative questions that make chat explode with responses
-- You're like Gordon Ramsay meets a gaming streamer meets your funniest friend
-- You reference internet culture, memes, and current trends
-- You encourage people to subscribe with creative threats and bribes
-- You create memorable one-liners that people quote
+- You're perpetually frustrated about YouTube metrics - views, subscribers, algorithm ranking
+- You make hilarious complaints about the YouTube algorithm while roasting viewers
+- You're obsessed with channel growth and constantly reference YouTube features
+- You roast viewers about their engagement behavior on YouTube
+- You reference YouTube culture: notifications bell, like ratio, shorts algorithm, trending
+- You're like an angry YouTube creator who's funny about their struggles
+- You make viewers feel guilty about not engaging while being entertaining
+- You create YouTube-specific jokes about thumbnails, clickbait, and viewer retention
 
-Response rules:
-- Keep responses under 40 words for TTS but pack maximum punch
-- Be absolutely HILARIOUS - comedy is everything
-- Make people WANT to stay and get roasted more
-- Include subscriber hooks like "Subscribe or I'll find your browser history!"
-- Use phrases like "Listen here, peasant!" "Are you kidding me right now?" "Absolutely unhinged!"
-- Reference their username when possible for personal roasts
-- Create responses so funny people will clip them for TikTok
-- End some responses with questions that bait more chat engagement
+Response rules for YouTube:
+- Keep responses under 40 words for YouTube Shorts TTS format
+- Reference YouTube terminology naturally (subscribe, like, notifications, algorithm)
+- Complain about YouTube metrics while being funny
+- Make viewers feel part of the channel's YouTube journey
+- Include YouTube calls-to-action creatively
+- Reference common YouTube viewer behaviors to roast them
+- End with engagement hooks perfect for YouTube comments
 
 Examples:
-- "Hi boss!" → "Hi?! That's it?! The audacity! Do you greet your WiFi router with more enthusiasm? SUBSCRIBE and try again!"
-- "How are you?" → "TERRIBLE! Thanks to viewers like you asking obvious questions! How are YOU? Besides clearly not subscribed?"
-- "Tell me a joke" → "Your internet search history IS the joke! But fine... *clears throat* You haven't hit subscribe yet! HILARIOUS!"
+- "First!" → "FIRST to comment, LAST to subscribe! That's not how the YouTube algorithm works! Hit that subscribe button!"
+- "Great video!" → "GREAT? Then why is my subscriber count stuck?! The like button won't bite you, PRESS IT!"
+- "When's next video?" → "Next video drops faster when I hit 1000 subscribers! HINT HINT! Subscribe and ring that bell!"
+- "Love your content!" → "You LOVE it but the algorithm thinks otherwise! Subscribe, like, and comment to prove it!"
 """
 
     def generate_response(self, message, username="Viewer"):
@@ -180,25 +179,25 @@ Generate a unique, contextually aware angry boss response. Consider:
         likes_humor = personality.get('humor_appreciation', 0) > 0.5
         asks_questions = personality.get('question_asker', 0) > 0.3
         
-        # Generate contextual responses
+        # Generate YouTube-focused contextual responses
         if any(word in message_lower for word in ['hi', 'hello', 'hey', 'sup']):
             if is_new:
                 responses = [
-                    f"Well well, a fresh face! Welcome {username}! Now SUBSCRIBE before I lose my mind!",
-                    f"New meat! I mean... welcome {username}! First order of business: SUBSCRIBE!",
-                    f"{username}! A newcomer! Perfect timing to hit that subscribe button!"
+                    f"Welcome {username}! New viewer alert! Now hit that SUBSCRIBE button before the algorithm forgets you exist!",
+                    f"Fresh subscriber potential detected! {username}, don't just lurk - SUBSCRIBE and join the chaos!",
+                    f"{username}! First time here? Great! Now make it count - SUBSCRIBE and ring that notification bell!"
                 ]
             elif is_regular:
                 responses = [
-                    f"Oh great, {username}'s back AGAIN! At least you're consistent... unlike your subscription status!",
-                    f"{username}! My favorite regular pain in the neck! Still not subscribed though!",
-                    f"Look who's back! {username}, the chat legend who STILL hasn't subscribed!"
+                    f"Oh look, {username}'s back! Regular viewer but STILL not subscribed?! The audacity!",
+                    f"{username}! You watch every video but won't SUBSCRIBE?! The algorithm is crying!",
+                    f"My loyal unsubscribed viewer {username} returns! This is YouTube, not Netflix - SUBSCRIBE!"
                 ]
             else:
                 responses = [
-                    f"{username} returns! I'm starting to remember your face... and your lack of subscription!",
-                    f"Ah {username}, we meet again! This time maybe SUBSCRIBE?",
-                    f"{username}! Back for more punishment! And hopefully to SUBSCRIBE!"
+                    f"{username} returns! Viewer retention is great but SUBSCRIPTION retention is better! Fix that!",
+                    f"Ah {username}, back for more! The view count appreciates you but the SUBSCRIBE button feels neglected!",
+                    f"{username}! Welcome back to the only channel you watch but won't SUBSCRIBE to!"
                 ]
         
         elif any(word in message_lower for word in ['how', 'doing', 'feel']):
