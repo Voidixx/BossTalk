@@ -1,7 +1,9 @@
 import os
 import json
 import logging
+import random
 from openai import OpenAI
+from conversation_memory import ConversationMemory
 
 logger = logging.getLogger(__name__)
 
@@ -13,6 +15,10 @@ class ResponseGenerator:
             self.client = OpenAI(api_key=api_key)
         else:
             self.client = None
+            
+        # Initialize conversation memory for learning
+        self.memory = ConversationMemory()
+        self.response_variations = 0
         
         # Angry boss personality prompts
         self.system_prompt = """You are an ANGRY BOSS character for a YouTube Shorts live stream. Your personality:
@@ -44,42 +50,221 @@ Examples:
 """
 
     def generate_response(self, message, username="Viewer"):
-        """Generate an intelligent angry boss response to a chat message"""
+        """Generate an intelligent angry boss response with memory and context"""
         try:
-            if not self.client:
-                return self._get_fallback_response(message, username)
+            # Check for spam first
+            if self.memory.is_spam(username, message):
+                logger.warning(f"Ignoring spam message from {username}: {message}")
+                return None  # Skip spam messages
                 
-            # the newest OpenAI model is "gpt-5" which was released August 7, 2025.
-            # do not change this unless explicitly requested by the user
-            response = self.client.chat.completions.create(
-                model="gpt-5",
-                messages=[
-                    {"role": "system", "content": self.system_prompt},
-                    {
-                        "role": "user", 
-                        "content": f"User '{username}' said: '{message}'. Generate an angry boss response that's witty and engaging."
-                    }
-                ],
-                max_tokens=100,
-                temperature=0.8
-            )
+            # Get intelligent context
+            context = self.memory.get_smart_context(username, message)
             
-            response_text = response.choices[0].message.content
-            if response_text:
-                response_text = response_text.strip()
+            # Generate response based on context
+            if self.client:
+                response_text = self._generate_ai_response(message, username, context)
             else:
-                response_text = "I'm too furious to respond right now!"
+                response_text = self._generate_smart_fallback(message, username, context)
             
-            # Ensure response isn't too long for TTS
-            if len(response_text) > 200:
-                response_text = response_text[:197] + "..."
+            # Add to memory for learning
+            self.memory.add_message(username, message, response_text)
             
-            logger.info(f"Generated response for '{message}': {response_text}")
+            # Increment variation counter for uniqueness
+            self.response_variations += 1
+            
+            logger.info(f"Generated contextual response for '{message}': {response_text}")
             return response_text
             
         except Exception as e:
             logger.error(f"Error generating response: {str(e)}")
             return self._get_fallback_response(message, username)
+            
+    def _generate_ai_response(self, message, username, context):
+        """Generate AI response with full context awareness"""
+        # Build context-aware prompt
+        context_info = self._build_context_prompt(username, context)
+        
+        full_prompt = f"""
+{self.system_prompt}
+
+CONTEXT AWARENESS:
+{context_info}
+
+RESPONSE VARIATION: #{self.response_variations} (Make this response unique and different from previous ones)
+
+Current Message: User '{username}' said: '{message}'
+
+Generate a unique, contextually aware angry boss response. Consider:
+- Their conversation history
+- Current trending topics in chat
+- Their personality traits
+- Make it fresh and never repetitive
+- Reference their past interactions when relevant
+- Be increasingly funnier and more creative with each response
+"""
+        
+        # the newest OpenAI model is "gpt-5" which was released August 7, 2025.
+        # do not change this unless explicitly requested by the user
+        response = self.client.chat.completions.create(
+            model="gpt-5",
+            messages=[
+                {"role": "system", "content": full_prompt}
+            ],
+            max_tokens=120,
+            temperature=0.9  # Higher temperature for more creativity
+        )
+        
+        response_text = response.choices[0].message.content
+        if response_text:
+            response_text = response_text.strip()
+        else:
+            response_text = "I'm speechless with creative rage!"
+            
+        # Ensure response isn't too long for TTS
+        if len(response_text) > 200:
+            response_text = response_text[:197] + "..."
+            
+        return response_text
+        
+    def _build_context_prompt(self, username, context):
+        """Build context information for AI prompt"""
+        context_parts = []
+        
+        # User history
+        if context.get('user_history'):
+            recent_messages = [f"- {msg['message']}" for msg in context['user_history'][-3:]]
+            context_parts.append(f"User {username}'s recent messages:\n" + "\n".join(recent_messages))
+        
+        # Personality insights
+        if context.get('personality'):
+            personality = context['personality']
+            traits = []
+            if personality['engagement_level'] > 0.7:
+                traits.append("highly engaged user")
+            if personality['humor_appreciation'] > 0.5:
+                traits.append("appreciates humor")
+            if personality['question_asker'] > 0.3:
+                traits.append("asks lots of questions")
+            if personality['spam_likelihood'] > 0.5:
+                traits.append("might be spammy")
+            
+            if traits:
+                context_parts.append(f"User personality: {', '.join(traits)}")
+        
+        # Current topics
+        if context.get('current_topics'):
+            context_parts.append(f"Current chat topics: {', '.join(context['current_topics'])}")
+        
+        # User profile info
+        if context.get('user_profile'):
+            profile = context['user_profile']
+            messages_sent = profile['messages_sent']
+            if messages_sent > 10:
+                context_parts.append(f"{username} is a regular (sent {messages_sent} messages)")
+            elif messages_sent > 1:
+                context_parts.append(f"{username} has chatted {messages_sent} times before")
+            else:
+                context_parts.append(f"{username} is new to the chat")
+        
+        return "\n".join(context_parts) if context_parts else "No prior context available"
+        
+    def _generate_smart_fallback(self, message, username, context):
+        """Generate intelligent fallback responses using context"""
+        message_lower = message.lower()
+        personality = context.get('personality', {})
+        user_profile = context.get('user_profile', {})
+        
+        # Use context for personalization
+        is_regular = user_profile.get('messages_sent', 0) > 5
+        is_new = user_profile.get('messages_sent', 0) <= 1
+        likes_humor = personality.get('humor_appreciation', 0) > 0.5
+        asks_questions = personality.get('question_asker', 0) > 0.3
+        
+        # Generate contextual responses
+        if any(word in message_lower for word in ['hi', 'hello', 'hey', 'sup']):
+            if is_new:
+                responses = [
+                    f"Well well, a fresh face! Welcome {username}! Now SUBSCRIBE before I lose my mind!",
+                    f"New meat! I mean... welcome {username}! First order of business: SUBSCRIBE!",
+                    f"{username}! A newcomer! Perfect timing to hit that subscribe button!"
+                ]
+            elif is_regular:
+                responses = [
+                    f"Oh great, {username}'s back AGAIN! At least you're consistent... unlike your subscription status!",
+                    f"{username}! My favorite regular pain in the neck! Still not subscribed though!",
+                    f"Look who's back! {username}, the chat legend who STILL hasn't subscribed!"
+                ]
+            else:
+                responses = [
+                    f"{username} returns! I'm starting to remember your face... and your lack of subscription!",
+                    f"Ah {username}, we meet again! This time maybe SUBSCRIBE?",
+                    f"{username}! Back for more punishment! And hopefully to SUBSCRIBE!"
+                ]
+        
+        elif any(word in message_lower for word in ['how', 'doing', 'feel']):
+            if likes_humor:
+                responses = [
+                    f"I'm TERRIBLE {username}! But since you appreciate my humor, maybe SUBSCRIBE to feel better?",
+                    f"Awful! But hey {username}, you get my jokes, so you definitely need to SUBSCRIBE!",
+                    f"{username}, I'm furious as always! But your sense of humor deserves a SUBSCRIPTION!"
+                ]
+            else:
+                responses = [
+                    f"HORRIBLE {username}! Your lack of subscription is killing me!",
+                    f"Angry as usual! Thanks for asking {username}, now SUBSCRIBE!",
+                    f"Furious! But {username}, subscribing might help my mood!"
+                ]
+        
+        elif any(word in message_lower for word in ['joke', 'funny', 'laugh']):
+            responses = [
+                f"{username} wants jokes? Here's one: My subscriber count! FIX IT!",
+                f"Joke time {username}! What do you call someone who watches but doesn't subscribe? WRONG!",
+                f"{username}, you want funny? Subscribe and I'll be HILARIOUS!",
+                f"Here's a knee-slapper {username}: People who subscribe are LEGENDS!"
+            ]
+        
+        elif asks_questions and '?' in message:
+            responses = [
+                f"{username}, another question?! Here's MY question: Why haven't you SUBSCRIBED?",
+                f"Questions questions {username}! I have one too: SUBSCRIBE BUTTON, WHERE?",
+                f"{username} the interrogator! Let me ask YOU something: SUBSCRIPTION STATUS?",
+                f"Curious {username}! I'm curious too... about your subscription plans!"
+            ]
+        
+        else:
+            # Generic contextual responses
+            base_responses = [
+                f"{username}, that comment is absolutely UNHINGED! I love it! Now SUBSCRIBE!",
+                f"Listen {username}, you're either brilliant or insane! Either way, SUBSCRIBE!",
+                f"{username}, I can't even process that! My brain needs a SUBSCRIPTION to function!",
+                f"WHAT {username}?! That's... actually interesting! Know what else is interesting? SUBSCRIBING!",
+                f"{username}, you're something else! Something that needs to SUBSCRIBE!"
+            ]
+            
+            if is_regular:
+                responses = [resp.replace("SUBSCRIBE", "FINALLY SUBSCRIBE") for resp in base_responses]
+            elif is_new:
+                responses = [resp.replace(f"{username},", f"New friend {username},") for resp in base_responses]
+            else:
+                responses = base_responses
+        
+        # Add variation number to avoid repetition
+        response = random.choice(responses)
+        if self.response_variations > 0:
+            # Add small variations to make each response unique
+            variations = [
+                " Seriously!",
+                " I mean it!",
+                " Right NOW!",
+                " Don't make me angrier!",
+                " This is important!",
+                " Trust me on this!",
+                " You know I'm right!",
+                " It's that simple!"
+            ]
+            response += random.choice(variations)
+        
+        return response
             
     def _get_fallback_response(self, message, username):
         """Get smart fallback responses when API is unavailable"""

@@ -9,6 +9,7 @@ class AngryBossTTS {
         this.bindEvents();
         this.startStatusUpdates();
         this.refreshYouTubeStats();
+        this.refreshMemoryStats();
     }
 
     initializeElements() {
@@ -35,6 +36,13 @@ class AngryBossTTS {
         this.subscriberCount = document.getElementById('subscriberCount');
         this.videoCount = document.getElementById('videoCount');
         this.angryInsight = document.getElementById('angryInsight');
+        
+        // Memory elements
+        this.totalConversations = document.getElementById('totalConversations');
+        this.uniqueUsers = document.getElementById('uniqueUsers');
+        this.responseVariations = document.getElementById('responseVariations');
+        this.spamFiltered = document.getElementById('spamFiltered');
+        this.memoryInsight = document.getElementById('memoryInsight');
         
         // Audio element
         this.ttsAudio = document.getElementById('ttsAudio');
@@ -128,10 +136,22 @@ class AngryBossTTS {
             const data = await response.json();
 
             if (data.success) {
-                this.updateStatus(`Boss responded! Queue position: ${data.queue_position}`, 'success');
-                this.addToAudioQueue(data.audio_filename, data.response);
-                this.addRecentMessage(username, message, data.response);
+                if (data.spam_filtered) {
+                    this.updateStatus(`Message filtered: ${data.message}`, 'warning');
+                } else {
+                    this.updateStatus(`Boss responded! Queue position: ${data.queue_position}`, 'success');
+                    this.addToAudioQueue(data.audio_filename, data.response);
+                    this.addRecentMessage(username, message, data.response);
+                    
+                    // Show learning indicators
+                    if (data.context_aware) {
+                        this.updateStatus('✨ Context-aware response generated', 'info');
+                    }
+                }
                 this.messageInput.value = '';
+                
+                // Refresh memory stats after processing
+                setTimeout(() => this.refreshMemoryStats(), 1000);
             } else {
                 this.updateStatus(`Error: ${data.error}`, 'error');
             }
@@ -403,6 +423,28 @@ class AngryBossTTS {
         setTimeout(() => {
             document.body.style.animation = '';
         }, 3000);
+    }
+
+    async refreshMemoryStats() {
+        try {
+            const response = await fetch('/memory/stats');
+            const data = await response.json();
+            
+            if (data.success) {
+                const stats = data.stats;
+                this.totalConversations.textContent = stats.total_conversations;
+                this.uniqueUsers.textContent = stats.unique_users;
+                this.responseVariations.textContent = stats.response_variations;
+                this.spamFiltered.textContent = stats.spam_filtered;
+                this.memoryInsight.textContent = data.angry_insight;
+            } else {
+                this.memoryInsight.textContent = "Memory is too angry to load stats!";
+            }
+            
+        } catch (error) {
+            console.error('Error refreshing memory stats:', error);
+            this.memoryInsight.textContent = "Memory system crashed from rage!";
+        }
     }
 
     escapeHtml(text) {

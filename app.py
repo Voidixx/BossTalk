@@ -45,7 +45,17 @@ def process_chat():
         
         # Generate intelligent response
         response_text = response_generator.generate_response(message, username)
-        logger.info(f"Generated response: {response_text}")
+        
+        # Handle spam filtering (response will be None for spam)
+        if response_text is None:
+            return jsonify({
+                'success': True,
+                'response': 'Message filtered as spam',
+                'spam_filtered': True,
+                'message': 'Your message was filtered for spam or repetitive content. Try something more original!'
+            })
+        
+        logger.info(f"Generated intelligent response: {response_text}")
         
         # Generate unique filename for audio
         audio_filename = f"response_{uuid.uuid4().hex}.mp3"
@@ -62,7 +72,9 @@ def process_chat():
             'success': True,
             'response': response_text,
             'audio_filename': audio_filename,
-            'queue_position': audio_queue.get_queue_size()
+            'queue_position': audio_queue.get_queue_size(),
+            'context_aware': True,
+            'learning_enabled': True
         })
         
     except Exception as e:
@@ -134,6 +146,68 @@ def check_milestone():
         logger.error(f"Error checking milestone: {str(e)}")
         return jsonify({'success': False, 'error': str(e)}), 500
 
+@app.route('/memory/stats')
+def memory_stats():
+    """Get conversation memory and learning statistics"""
+    try:
+        memory = response_generator.memory
+        stats = {
+            'total_conversations': len(memory.conversations),
+            'unique_users': len(memory.user_profiles),
+            'spam_filtered': sum(1 for profile in memory.user_profiles.values() if profile['spam_score'] > 5),
+            'trending_topics': memory.get_trending_topics(1),  # Last hour
+            'most_active_users': sorted(
+                [(username, profile['messages_sent']) for username, profile in memory.user_profiles.items()],
+                key=lambda x: x[1], reverse=True
+            )[:5],
+            'response_variations': response_generator.response_variations,
+            'current_topics': list(memory.current_topics),
+            'learning_enabled': True
+        }
+        
+        return jsonify({
+            'success': True,
+            'stats': stats,
+            'angry_insight': f"I've had {stats['total_conversations']} conversations with {stats['unique_users']} different people! My memory is GROWING with rage!"
+        })
+    except Exception as e:
+        logger.error(f"Error getting memory stats: {str(e)}")
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+@app.route('/memory/user/<username>')
+def get_user_profile(username):
+    """Get detailed profile for a specific user"""
+    try:
+        memory = response_generator.memory
+        personality = memory.get_user_personality(username)
+        profile = memory.user_profiles.get(username)
+        context = memory.get_context_for_user(username, 10)
+        
+        if not profile:
+            return jsonify({
+                'success': False,
+                'error': 'User not found',
+                'angry_message': f"Who is {username}?! Never heard of them! Tell them to CHAT MORE!"
+            }), 404
+        
+        return jsonify({
+            'success': True,
+            'username': username,
+            'profile': {
+                'messages_sent': profile['messages_sent'],
+                'first_seen': profile['first_seen'],
+                'last_seen': profile['last_seen'],
+                'spam_score': profile['spam_score'],
+                'topics_discussed': list(profile['topics_discussed'])
+            },
+            'personality': personality,
+            'recent_messages': context[-5:] if context else [],
+            'angry_insight': f"Ah yes, {username}! {'A regular troublemaker' if profile['messages_sent'] > 10 else 'Still new but showing potential'} who {'STILL has not subscribed!' if not profile.get('is_subscriber') else 'is actually subscribed - GOOD!'}"
+        })
+    except Exception as e:
+        logger.error(f"Error getting user profile: {str(e)}")
+        return jsonify({'success': False, 'error': str(e)}), 500
+
 @app.route('/test_chat', methods=['GET'])
 def test_chat():
     """Test endpoint for development"""
@@ -144,7 +218,10 @@ def test_chat():
         "Are you angry?",
         "Subscribe to my channel!",
         "I love your videos!",
-        "This is awesome!"
+        "This is awesome!",
+        "What's your favorite game?",
+        "Can you roast me?",
+        "Tell me something funny!"
     ]
     
     import random
@@ -154,7 +231,13 @@ def test_chat():
         'test_message': test_message,
         'endpoint': '/chat',
         'method': 'POST',
-        'payload': {'message': test_message, 'username': 'TestUser'}
+        'payload': {'message': test_message, 'username': 'TestUser'},
+        'features': {
+            'spam_filtering': True,
+            'context_awareness': True,
+            'memory_learning': True,
+            'infinite_responses': True
+        }
     })
 
 def audio_processor():

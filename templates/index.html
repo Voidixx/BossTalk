@@ -210,6 +210,41 @@
                         </div>
                     </div>
 
+                    <!-- Memory & Learning Stats -->
+                    <div class="card mb-4">
+                        <div class="card-header">
+                            <h6 class="card-title mb-0">
+                                <i class="fas fa-brain text-info me-2"></i>
+                                AI Memory
+                            </h6>
+                        </div>
+                        <div class="card-body">
+                            <div id="memoryStats" class="small">
+                                <div class="d-flex justify-content-between">
+                                    <span>Conversations:</span>
+                                    <span id="totalConversations" class="badge bg-info">0</span>
+                                </div>
+                                <div class="d-flex justify-content-between">
+                                    <span>Unique Users:</span>
+                                    <span id="uniqueUsers" class="badge bg-success">0</span>
+                                </div>
+                                <div class="d-flex justify-content-between">
+                                    <span>Responses Generated:</span>
+                                    <span id="responseVariations" class="badge bg-warning">0</span>
+                                </div>
+                                <div class="d-flex justify-content-between">
+                                    <span>Spam Filtered:</span>
+                                    <span id="spamFiltered" class="badge bg-danger">0</span>
+                                </div>
+                                <div class="mt-2">
+                                    <small id="memoryInsight" class="text-info fst-italic">
+                                        Loading memory insights...
+                                    </small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Controls -->
                     <div class="card">
                         <div class="card-header">
